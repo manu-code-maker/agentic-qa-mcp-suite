@@ -1,0 +1,186 @@
+/**
+ * Agentic QA Suite Enterprise Unit Tests
+ */
+
+import { describe, it, expect } from 'bun:test';
+import { StoryParser } from '../src/generator/story-parser.js';
+import { PlaywrightGenerator } from '../src/generator/playwright-generator.js';
+import { DataSynthesizer } from '../src/synth/data-synthesizer.js';
+import { CustomerFactory, OrderFactory } from '../src/test-data/factories/customer.factory.js';
+import { INVALID_LOGIN_ATTEMPTS } from '../src/test-data/static/invalid-credentials.js';
+import { SelfHealer } from '../src/healing/self-healer.js';
+import { QaMcpServer } from '../src/mcp/qa-mcp-server.js';
+import { AuthTokenResponseSchema, LoginRequestSchema } from '../src/api/schemas/auth.schema.js';
+import { CouponValidationResponseSchema } from '../src/api/schemas/checkout.schema.js';
+
+describe('StoryParser', () => {
+  it('should parse user story markdown and extract criteria with types', () => {
+    const markdown = `
+# US-500: Express Shipping Calculation
+**URL:** /checkout/shipping
+
+As a customer, I want to select express courier delivery, so that my package arrives in 24 hours.
+
+### Scenario 1: Standard positive delivery selection
+- Given user is on the shipping options screen
+- When user chooses "Express 24h"
+- Then extra fee of 4.99 EUR is added
+
+### Scenario 2: Error when postal code is unsupported
+- Given user enters unsupported postal code
+- When user clicks continue
+- Then alert message is displayed
+    `;
+
+    const parsed = StoryParser.parse(markdown);
+    expect(parsed.id).toBe('US-500');
+    expect(parsed.title).toContain('Express Shipping Calculation');
+    expect(parsed.targetUrl).toBe('/checkout/shipping');
+    expect(parsed.criteria.length).toBe(2);
+    expect(parsed.criteria[0].type).toBe('positive');
+    expect(parsed.criteria[1].type).toBe('negative');
+  });
+});
+
+describe('PlaywrightGenerator (Constitution Compliance)', () => {
+  it('should generate an enterprise spec using fixtures/test-options and test.step()', () => {
+    const parsed = {
+      id: 'US-999',
+      title: 'Payment Gateway',
+      role: 'buyer',
+      action: 'pay order',
+      businessValue: 'secure checkout',
+      targetUrl: '/pay',
+      criteria: [
+        {
+          id: 'AC-1',
+          scenario: 'Successful credit card charge',
+          type: 'positive' as const,
+          given: ['user has items'],
+          when: ['submits valid card'],
+          then: ['charge is confirmed']
+        }
+      ]
+    };
+
+    const spec = PlaywrightGenerator.generateSpec(parsed);
+    // CONSTITUTION RULE 1.1: Import from fixtures/test-options
+    expect(spec).toContain("import { test, expect } from '../../src/fixtures/test-options.js';");
+    expect(spec).not.toContain("import { test, expect } from '@playwright/test';");
+    
+    // CONSTITUTION RULE 1.5: test.step wrapping
+    expect(spec).toContain("await test.step('Given");
+    expect(spec).toContain("await test.step('When");
+    expect(spec).toContain("await test.step('Then");
+
+    // Page Object Model structure
+    expect(spec).toContain('class PaymentGatewayPage');
+    expect(spec).toContain('getByRole');
+  });
+});
+
+describe('Zod Contract Schemas (Strict Schemas)', () => {
+  it('should validate conforming Auth payload', () => {
+    const validAuth = {
+      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.validtokenpayload12345',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      user: {
+        id: 'usr_123',
+        email: 'qa.test@example.com',
+        roles: ['admin', 'tester']
+      }
+    };
+
+    const result = AuthTokenResponseSchema.parse(validAuth);
+    expect(result.accessToken).toBe(validAuth.accessToken);
+    expect(result.tokenType).toBe('Bearer');
+  });
+
+  it('should reject unannounced extra fields (strictObject)', () => {
+    const dirtyPayload = {
+      email: 'user@example.com',
+      password: 'ValidPassword123!',
+      rogueBackendField: 'unexpected_leak'
+    };
+
+    expect(() => LoginRequestSchema.parse(dirtyPayload)).toThrow();
+  });
+
+  it('should validate coupon validation response', () => {
+    const couponResponse = {
+      valid: true,
+      discountPercentage: 15,
+      discountAmount: 7.50,
+      newTotal: 42.50,
+      message: 'Cupón aplicado con éxito'
+    };
+
+    expect(CouponValidationResponseSchema.parse(couponResponse)).toBeTruthy();
+  });
+});
+
+describe('Test Data Strategy (Dual Strategy)', () => {
+  it('should provide static curated negative attempts', () => {
+    expect(INVALID_LOGIN_ATTEMPTS.length).toBeGreaterThan(3);
+    const sqlInjection = INVALID_LOGIN_ATTEMPTS.find(a => a.description.includes('SQL injection'));
+    expect(sqlInjection).toBeDefined();
+    expect(sqlInjection?.email).toContain("' OR 1=1");
+  });
+
+  it('should dynamically generate happy-path customers with Faker factory', () => {
+    const customer = CustomerFactory.create();
+    expect(customer.id).toMatch(/^CUST-[0-9]+/);
+    expect(customer.email).toContain('@example-qa.com');
+    expect(customer.address.city).toBe('Madrid');
+  });
+
+  it('should generate calculated checkout baskets via factory', () => {
+    const basket = OrderFactory.createBasket('SUMMER15');
+    expect(basket.orderId).toMatch(/^ORD-/);
+    expect(basket.items.length).toBeGreaterThan(0);
+    expect(basket.discountAmount).toBeGreaterThan(0);
+  });
+});
+
+describe('SelfHealer with Stagehand Action Caching', () => {
+  it('should retrieve cached locator with 100% confidence ($0 LLM cost)', () => {
+    const cachedResult = SelfHealer.getOrHeal({
+      brokenSelector: '#legacy-checkout-btn',
+      cacheKey: 'checkout:submit_button'
+    });
+
+    expect(cachedResult.isFromCache).toBe(true);
+    expect(cachedResult.confidenceScore).toBe(100);
+    expect(cachedResult.playwrightCode).toContain("getByRole('button'");
+  });
+
+  it('should perform heuristic accessibility tree healing on cache miss', () => {
+    const freshHealing = SelfHealer.heal({
+      brokenSelector: 'div.form > button.v2_submit',
+      tagName: 'button',
+      innerText: 'Finalizar Pedido',
+      dataTestId: 'checkout-submit-btn'
+    });
+
+    expect(freshHealing[0].strategy).toBe('testid');
+    expect(freshHealing[0].confidenceScore).toBe(98);
+    expect(freshHealing[0].playwrightCode).toBe("page.getByTestId('checkout-submit-btn')");
+  });
+});
+
+describe('QaMcpServer', () => {
+  it('should list available MCP tools', () => {
+    const response = QaMcpServer.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list'
+    });
+
+    expect(response.result.tools.length).toBe(3);
+    const toolNames = response.result.tools.map((t: any) => t.name);
+    expect(toolNames).toContain('generate_playwright_suite');
+    expect(toolNames).toContain('synthesize_test_data');
+    expect(toolNames).toContain('heal_broken_selector');
+  });
+});

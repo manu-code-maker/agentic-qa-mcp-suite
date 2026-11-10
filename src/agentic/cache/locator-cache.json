@@ -1,0 +1,14 @@
+{
+  "checkout:submit_button": {
+    "playwrightCode": "page.getByRole('button', { name: /confirmar|finalizar|pagar/i })",
+    "strategy": "role",
+    "confidenceScore": 94,
+    "lastVerified": "2026-11-10T22:00:00.000Z"
+  },
+  "checkout:coupon_input": {
+    "playwrightCode": "page.getByLabel(/cupón|código promocional/i)",
+    "strategy": "label",
+    "confidenceScore": 89,
+    "lastVerified": "2026-11-10T22:00:00.000Z"
+  }
+}

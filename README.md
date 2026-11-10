@@ -1,0 +1,208 @@
+# 🤖 Agentic QA & MCP Suite
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Language-TypeScript%205-blue?style=for-the-badge&logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Testing-Playwright%20E2E-45ba4b?style=for-the-badge&logo=playwright" alt="Playwright" />
+  <img src="https://img.shields.io/badge/Protocol-Model%20Context%20Protocol%20(MCP)-8a2be2?style=for-the-badge" alt="MCP" />
+  <img src="https://img.shields.io/badge/Quality%20Gate-100%25%20Passing-emerald?style=for-the-badge" alt="Build Status" />
+  <img src="https://img.shields.io/badge/License-MIT-amber?style=for-the-badge" alt="License" />
+</p>
+
+> **Autonomous End-to-End Quality Engineering Framework** powered by **Model Context Protocol (MCP)**, LLM reasoning, resilient Playwright architecture, self-healing locators, and realistic synthetic data generation.
+
+---
+
+## 💡 The Paradigm Shift: Traditional QA vs. Agentic QA
+
+Traditional test automation requires manual authoring of boilerplate test cases, constant locator maintenance due to brittle DOM mutations, and fragile test data that depletes databases in CI/CD. **Agentic QA** bridges functional specifications directly with automated execution through AI reasoning:
+
+| Dimension | Traditional Test Automation | Agentic QA & MCP Suite |
+|---|---|---|
+| **Test Case Authoring** | Days of manual script writing | Seconds: generated directly from User Stories & OpenAPI |
+| **Locators & Flakiness** | Brittle CSS/XPath prone to breaking | Self-healing via Accessibility Tree (ARIA Roles & Test IDs) |
+| **Test Data Management** | Static CSVs or polluted staging DBs | Dynamic on-demand synthetic datasets with localization |
+| **Tool Communication** | Siloed scripts and manual execution | Native MCP Server connection to AI agents (Claude Code, Cursor) |
+| **Shift-Left Integration** | Executed late in staging environments | Embedded directly into Pull Request Quality Gates |
+
+---
+
+## 🏛️ Architecture & Workflow
+
+```mermaid
+flowchart TD
+    subgraph Input["1. Specification & Requirements"]
+        US["User Story Markdown<br/>(Gherkin Acceptance Criteria)"]
+        API["OpenAPI / Swagger Spec"]
+    end
+
+    subgraph AgenticEngine["2. Agentic QA Core Engine"]
+        Parser["Story Parser & Lexer"]
+        Synth["Data Synthesizer<br/>(Localized Synthetic Data)"]
+        Healer["Self-Healing Engine<br/>(Confidence Scoring)"]
+        MCPServer["MCP Server<br/>(JSON-RPC 2.0 over stdio)"]
+    end
+
+    subgraph Output["3. Autonomous Delivery"]
+        POM["Playwright Page Object Model"]
+        Tests["Parametrized E2E Specs<br/>(@positive, @negative, @boundary)"]
+        Report["Quality Gate Pass / Fail"]
+    end
+
+    US --> Parser
+    API --> Parser
+    Parser --> Synth
+    Parser --> MCPServer
+    Synth --> POM
+    MCPServer <--> |Tools / JSON-RPC| Claude["Claude Code / AI Agent"]
+    Claude --> Healer
+    Parser --> POM
+    POM --> Tests
+    Tests --> Report
+```
+
+---
+
+## 🌟 Core Modules
+
+### 1. Specification-to-Playwright Generator
+Converts human-written User Stories or Gherkin acceptance criteria into production-grade TypeScript test suites:
+- Generates dedicated **Page Object Model (POM)** classes.
+- Categorizes tests into `@positive`, `@negative`, and `@boundary` tags.
+- Uses Playwright's recommended semantic locators (`getByRole`, `getByLabel`, `getByTestId`).
+- Guarantees strict assertions (`await expect(...).toBeVisible()`).
+
+### 2. Synthetic Data Synthesizer
+Eliminates test failure caused by stale or depleted test accounts:
+- Generates realistic customer profiles, addresses, tax IDs, and payment methods.
+- Full localization support (e.g. `es_ES` addresses, Spanish phone formats, NIF/NIE).
+- Generates dynamic e-commerce checkout baskets with subtotal, promotional discount calculation, and line item tracking.
+
+### 3. Self-Healing Locator Engine
+Recovers flaky or broken tests caused by DOM and CSS class changes:
+- When a locator breaks, the engine analyzes element metadata (tag name, visible text, accessibility role, aria-label).
+- Computes a **Confidence Score (0% – 100%)** across multiple healing strategies:
+  1. **Test ID:** `page.getByTestId(...)` (98% confidence)
+  2. **Accessibility Role:** `page.getByRole('button', { name: /.../i })` (94% confidence)
+  3. **Label Match:** `page.getByLabel(...)` (89% confidence)
+  4. **Exact Text:** `page.getByText(..., { exact: true })` (80% confidence)
+  5. **Semantic Tag:** `page.locator('tag:has-text(...)')` (65% confidence)
+
+### 4. Model Context Protocol (MCP) Server
+Allows any AI agent (Claude Code, Cursor, Antigravity) to call QA tools natively via standard JSON-RPC:
+- `generate_playwright_suite`: Transforms requirements into full test suites.
+- `synthesize_test_data`: Synthesizes on-demand test records.
+- `heal_broken_selector`: Provides instant locator replacements to the AI agent during coding sessions.
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+ or [Bun](https://bun.sh) (recommended for high speed)
+
+### Installation
+```bash
+git clone https://github.com/manu-code-maker/agentic-qa-mcp-suite.git
+cd agentic-qa-mcp-suite
+bun install
+```
+
+### 1. Generate Playwright Suite from a User Story
+```bash
+bun run src/cli.ts generate \
+  --story examples/specs/US-4021-checkout-discount.md \
+  --out examples/generated-tests/checkout-discount.spec.ts
+```
+
+### 2. Synthesize Realistic Test Data
+```bash
+# Generate 3 realistic customer profiles in Spanish
+bun run src/cli.ts synthesize --type customer --count 3 --locale es_ES
+
+# Generate a checkout basket with coupon calculations
+bun run src/cli.ts synthesize --type basket
+```
+
+### 3. Heal a Fragile Selector
+```bash
+bun run src/cli.ts heal \
+  --selector "#checkout-btn-legacy-v1" \
+  --tag button \
+  --text "Finalizar Compra" \
+  --testid "checkout-confirm"
+```
+
+Output:
+```text
+Found 3 resilient locator alternative(s):
+
+Option 1: Confidence: 98% [Strategy: testid]
+  👉 Code: page.getByTestId('checkout-confirm')
+  💡 Reason: Explicit data-testid attribute guarantees isolation from styling and DOM layout changes.
+
+Option 2: Confidence: 94% [Strategy: role]
+  👉 Code: page.getByRole('button', { name: /Finalizar Compra/i })
+  💡 Reason: Matches how assistive technologies and human users perceive the element.
+```
+
+---
+
+## 🔌 Connecting to Claude Code or Cursor via MCP
+
+Add this MCP server to your `claude_desktop_config.json` or Cursor MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "agentic-qa": {
+      "command": "bun",
+      "args": ["run", "/absolute/path/to/agentic-qa-mcp-suite/src/mcp/qa-mcp-server.ts"]
+    }
+  }
+}
+```
+
+Now, inside Claude Code or Cursor, you can ask:
+> *"Synthesize 5 customer profiles for our staging checkout test"*  
+> *"Generate a Playwright test spec from this user story in clipboard"*  
+> *"Heal this broken locator: div.checkout > button.primary"*
+
+---
+
+## 🧪 Running Automated Tests
+```bash
+# Execute unit test suite
+bun test tests/
+```
+
+Results:
+```text
+bun test v1.4.4
+✓ StoryParser > should parse user story markdown and extract criteria with types
+✓ PlaywrightGenerator > should generate a TypeScript test spec containing Page Object Model
+✓ DataSynthesizer > should generate valid Spanish customer data
+✓ DataSynthesizer > should generate calculated checkout basket
+✓ SelfHealer > should prioritize data-testid when available
+✓ SelfHealer > should prioritize role + name when testid is absent
+✓ QaMcpServer > should list available MCP tools
+
+ 7 pass, 0 fail (35ms)
+```
+
+---
+
+## 👨‍💻 Author
+
+**Manuel Morales Calderón**  
+*QA Lead & Test Automation Architect · Pioneering Agentic AI Testing*  
+- 📍 Madrid, Spain (Hybrid / 100% Remote)  
+- 💼 [LinkedIn Profile](https://www.linkedin.com/in/qa-manuelm)  
+- 📧 [manumorales16@gmail.com](mailto:manumorales16@gmail.com)  
+- 📜 Cambridge English B2 (First Certificate in English / FCE)  
+- 🎓 B.Sc. Environmental Sciences & M.Sc. Agricultural Chemistry (Universidad Autónoma de Madrid)
+
+---
+
+## 📄 License
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+

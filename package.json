@@ -1,0 +1,44 @@
+{
+  "name": "agentic-qa-mcp-suite",
+  "version": "1.0.0",
+  "description": "Autonomous Agentic QA & Test Generation Framework powered by Model Context Protocol (MCP), LLM reasoning, and Playwright with self-healing selectors and synthetic data generation.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "agentic-qa": "dist/cli.js"
+  },
+  "scripts": {
+    "dev": "bun run src/cli.ts",
+    "build": "tsc",
+    "test": "bun test tests/suite.test.ts",
+    "test:e2e": "playwright test",
+    "generate": "bun run src/cli.ts generate --story examples/specs/US-4021-checkout-discount.md --out examples/generated-tests/checkout-discount.spec.ts",
+    "synthesize": "bun run src/cli.ts synthesize --type customer --count 5 --locale es_ES",
+    "heal": "bun run src/cli.ts heal --selector \"#checkout-btn-legacy\" --tag button --text \"Finalizar Compra\"",
+    "mcp-server": "bun run src/mcp/qa-mcp-server.ts"
+  },
+  "keywords": [
+    "qa",
+    "test-automation",
+    "playwright",
+    "mcp",
+    "model-context-protocol",
+    "ai-testing",
+    "synthetic-data",
+    "self-healing",
+    "typescript"
+  ],
+  "author": "Manuel Morales Calderón <manumorales16@gmail.com> (https://github.com/manu-code-maker)",
+  "license": "MIT",
+  "dependencies": {
+    "@faker-js/faker": "^9.3.0",
+    "@playwright/test": "^1.65.0",
+    "commander": "^12.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

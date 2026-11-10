@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+bun.lockb
+package-lock.json
+
+# Build outputs
+dist/
+build/
+out/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+playwright/.cache/
+blob-report/
+
+# Logs & Environment
+*.log
+.env
+.env.*
+!.env.example
+
+# Binaries & OS
+*.exe
+*.dll
+*.so
+*.dylib
+.DS_Store
+Thumbs.db
