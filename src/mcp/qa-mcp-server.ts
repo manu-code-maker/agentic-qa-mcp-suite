@@ -4,6 +4,7 @@
  * Implements JSON-RPC 2.0 communication over standard I/O.
  */
 
+import { pathToFileURL } from 'url';
 import { StoryParser } from '../generator/story-parser.js';
 import { PlaywrightGenerator } from '../generator/playwright-generator.js';
 import { DataSynthesizer } from '../synth/data-synthesizer.js';
@@ -11,7 +12,7 @@ import { SelfHealer } from '../healing/self-healer.js';
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
-  id: string | number;
+  id?: string | number;
   method: string;
   params?: any;
 }
@@ -28,7 +29,7 @@ export class QaMcpServer {
     {
       name: 'generate_playwright_suite',
       description: 'Generates a robust, production-ready Playwright TypeScript test suite from a markdown User Story with Page Object Model.',
-      parameters: {
+      inputSchema: {
         type: 'object',
         properties: {
           storyMarkdown: { type: 'string', description: 'The raw markdown content of the user story including acceptance criteria.' },
@@ -40,7 +41,7 @@ export class QaMcpServer {
     {
       name: 'synthesize_test_data',
       description: 'Generates schema-valid, realistic synthetic data (customers, checkout baskets) to prevent test database depletion.',
-      parameters: {
+      inputSchema: {
         type: 'object',
         properties: {
           type: { type: 'string', enum: ['customer', 'basket'], description: 'Data entity type to synthesize.' },
@@ -53,7 +54,7 @@ export class QaMcpServer {
     {
       name: 'heal_broken_selector',
       description: 'Analyzes a failed or fragile selector and recommends resilient Playwright locator replacements using the Accessibility Tree.',
-      parameters: {
+      inputSchema: {
         type: 'object',
         properties: {
           brokenSelector: { type: 'string', description: 'The failed selector (e.g. #old-btn, //div[3]/button).' },
@@ -83,6 +84,8 @@ export class QaMcpServer {
         if (!line.trim()) continue;
         try {
           const request = JSON.parse(line) as JsonRpcRequest;
+          // JSON-RPC notifications (no id) must not receive a response
+          if (request.id === undefined || request.id === null) continue;
           const response = this.handleRequest(request);
           process.stdout.write(JSON.stringify(response) + '\n');
         } catch (err: any) {
@@ -103,24 +106,47 @@ export class QaMcpServer {
     const { id, method, params } = request;
 
     switch (method) {
+      case 'initialize':
+        return {
+          jsonrpc: '2.0',
+          id: id as string | number,
+          result: {
+            protocolVersion: params?.protocolVersion ?? '2024-11-05',
+            capabilities: { tools: {} },
+            serverInfo: { name: 'agentic-qa-mcp-suite', version: '1.0.0' }
+          }
+        };
+
+      case 'ping':
+        return { jsonrpc: '2.0', id: id as string | number, result: {} };
+
       case 'tools/list':
         return {
           jsonrpc: '2.0',
-          id,
+          id: id as string | number,
           result: { tools: this.TOOLS }
         };
 
       case 'tools/call':
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: this.executeTool(params?.name, params?.arguments)
-        };
+        try {
+          const output = this.executeTool(params?.name, params?.arguments ?? {});
+          return {
+            jsonrpc: '2.0',
+            id: id as string | number,
+            result: { content: [{ type: 'text', text: JSON.stringify(output, null, 2) }] }
+          };
+        } catch (err: any) {
+          return {
+            jsonrpc: '2.0',
+            id: id as string | number,
+            result: { isError: true, content: [{ type: 'text', text: err.message }] }
+          };
+        }
 
       default:
         return {
           jsonrpc: '2.0',
-          id,
+          id: id as string | number,
           error: { code: -32601, message: `Method not found: ${method}` }
         };
     }
@@ -170,7 +196,6 @@ export class QaMcpServer {
 }
 
 // Auto-start if executed directly via CLI
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   QaMcpServer.start();
 }
-

@@ -184,3 +184,31 @@ describe('QaMcpServer', () => {
     expect(toolNames).toContain('heal_broken_selector');
   });
 });
+
+describe('QaMcpServer protocol compliance', () => {
+  it('should answer initialize with serverInfo and tools capability', () => {
+    const res = QaMcpServer.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+    expect(res.result.capabilities.tools).toBeDefined();
+    expect(res.result.serverInfo.name).toBe('agentic-qa-mcp-suite');
+  });
+
+  it('should expose every tool with an inputSchema', () => {
+    for (const tool of QaMcpServer.TOOLS) {
+      expect(tool.inputSchema.type).toBe('object');
+    }
+  });
+
+  it('should wrap tools/call results as MCP text content', () => {
+    const res = QaMcpServer.handleRequest({
+      jsonrpc: '2.0', id: 2, method: 'tools/call',
+      params: { name: 'synthesize_test_data', arguments: { type: 'customer', count: 2 } }
+    });
+    expect(res.result.content[0].type).toBe('text');
+    expect(JSON.parse(res.result.content[0].text).count).toBe(2);
+  });
+
+  it('should report unknown tools as isError instead of crashing', () => {
+    const res = QaMcpServer.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'nope' } });
+    expect(res.result.isError).toBe(true);
+  });
+});
