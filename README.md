@@ -4,11 +4,11 @@
   <img src="https://img.shields.io/badge/Language-TypeScript%205-blue?style=for-the-badge&logo=typescript" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Testing-Playwright%20E2E-45ba4b?style=for-the-badge&logo=playwright" alt="Playwright" />
   <img src="https://img.shields.io/badge/Protocol-Model%20Context%20Protocol%20(MCP)-8a2be2?style=for-the-badge" alt="MCP" />
-  <img src="https://img.shields.io/badge/Quality%20Gate-100%25%20Passing-emerald?style=for-the-badge" alt="Build Status" />
-  <img src="https://img.shields.io/badge/License-MIT-amber?style=for-the-badge" alt="License" />
+  <a href="https://github.com/manu-code-maker/agentic-qa-mcp-suite/actions/workflows/ci.yml"><img src="https://github.com/manu-code-maker/agentic-qa-mcp-suite/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License" />
 </p>
 
-> **Autonomous End-to-End Quality Engineering Framework** powered by **Model Context Protocol (MCP)**, LLM reasoning, resilient Playwright architecture, self-healing locators, and realistic synthetic data generation.
+> **Deterministic QA toolkit for AI coding agents.** It exposes test generation, synthetic data and locator healing as **Model Context Protocol (MCP)** tools that an LLM agent (e.g. Claude Code) can call. The generators themselves are rule/template-based: they contain no LLM calls, which keeps their output reproducible and free.
 
 ---
 
@@ -18,7 +18,7 @@ Traditional test automation requires manual authoring of boilerplate test cases,
 
 | Dimension | Traditional Test Automation | Agentic QA & MCP Suite |
 |---|---|---|
-| **Test Case Authoring** | Days of manual script writing | Seconds: generated directly from User Stories & OpenAPI |
+| **Test Case Authoring** | Days of manual script writing | Seconds: generated directly from Markdown User Stories (Gherkin-style scenarios) |
 | **Locators & Flakiness** | Brittle CSS/XPath prone to breaking | Self-healing via Accessibility Tree (ARIA Roles & Test IDs) |
 | **Test Data Management** | Static CSVs or polluted staging DBs | Dynamic on-demand synthetic datasets with localization |
 | **Tool Communication** | Siloed scripts and manual execution | Native MCP Server connection to AI agents (Claude Code, Cursor) |
@@ -32,7 +32,6 @@ Traditional test automation requires manual authoring of boilerplate test cases,
 flowchart TD
     subgraph Input["1. Specification & Requirements"]
         US["User Story Markdown<br/>(Gherkin Acceptance Criteria)"]
-        API["OpenAPI / Swagger Spec"]
     end
 
     subgraph AgenticEngine["2. Agentic QA Core Engine"]
@@ -49,7 +48,6 @@ flowchart TD
     end
 
     US --> Parser
-    API --> Parser
     Parser --> Synth
     Parser --> MCPServer
     Synth --> POM
@@ -98,7 +96,7 @@ Allows any AI agent (Claude Code, Cursor, Antigravity) to call QA tools natively
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+ or [Bun](https://bun.sh) (recommended for high speed)
+- [Bun](https://bun.sh) 1.x (the CLI, MCP server and unit tests run on Bun)
 
 ### Installation
 ```bash
@@ -175,19 +173,7 @@ Now, inside Claude Code or Cursor, you can ask:
 bun test tests/
 ```
 
-Results:
-```text
-bun test v1.4.4
-✓ StoryParser > should parse user story markdown and extract criteria with types
-✓ PlaywrightGenerator > should generate a TypeScript test spec containing Page Object Model
-✓ DataSynthesizer > should generate valid Spanish customer data
-✓ DataSynthesizer > should generate calculated checkout basket
-✓ SelfHealer > should prioritize data-testid when available
-✓ SelfHealer > should prioritize role + name when testid is absent
-✓ QaMcpServer > should list available MCP tools
-
- 7 pass, 0 fail (35ms)
-```
+Expected result: all tests in `tests/suite.test.ts` pass (StoryParser, PlaywrightGenerator, DataSynthesizer, SelfHealer, Zod contracts and MCP protocol compliance). CI runs them on every push.
 
 ---
 
@@ -205,4 +191,3 @@ bun test v1.4.4
 
 ## 📄 License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
