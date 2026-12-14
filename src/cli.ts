@@ -45,6 +45,8 @@ program
       console.log(`   - Criteria Count: ${parsed.criteria.length} scenarios (Positive/Negative/Boundary)`);
 
       const specCode = PlaywrightGenerator.generateSpec(parsed, { baseUrl: options.baseUrl });
+      const cov = PlaywrightGenerator.coverage(parsed);
+      console.log(`   - Mapped to code: ${cov.whenMapped}/${cov.whenTotal} When, ${cov.thenMapped}/${cov.thenTotal} Then (the rest is flagged UNMAPPED in the output)`);
 
       if (options.out) {
         const outPath = path.resolve(process.cwd(), options.out);

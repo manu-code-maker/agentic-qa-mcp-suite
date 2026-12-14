@@ -3,8 +3,12 @@
  */
 
 import { describe, it, expect } from 'bun:test';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { StoryParser } from '../src/generator/story-parser.js';
 import { PlaywrightGenerator } from '../src/generator/playwright-generator.js';
+import { mapWhen, mapThen } from '../src/generator/step-mapper.js';
 import { DataSynthesizer } from '../src/synth/data-synthesizer.js';
 import { CustomerFactory, OrderFactory } from '../src/test-data/factories/customer.factory.js';
 import { INVALID_LOGIN_ATTEMPTS } from '../src/test-data/static/invalid-credentials.js';
@@ -144,15 +148,35 @@ describe('Test Data Strategy (Dual Strategy)', () => {
 });
 
 describe('SelfHealer with Stagehand Action Caching', () => {
-  it('should retrieve cached locator with 100% confidence ($0 LLM cost)', () => {
-    const cachedResult = SelfHealer.getOrHeal({
-      brokenSelector: '#legacy-checkout-btn',
-      cacheKey: 'checkout:submit_button'
-    });
+  it('should persist a healed locator and reuse it from the cache without re-resolving', () => {
+    const original = SelfHealer.cachePath;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-cache-'));
+    SelfHealer.cachePath = path.join(dir, 'cache.json');
+    try {
+      const ctx = { brokenSelector: '#legacy-checkout-btn', tagName: 'button', innerText: 'Pagar', cacheKey: 'checkout:pay' };
+      const first = SelfHealer.getOrHeal(ctx);
+      expect(first.isFromCache).toBeFalsy();
 
-    expect(cachedResult.isFromCache).toBe(true);
-    expect(cachedResult.confidenceScore).toBe(100);
-    expect(cachedResult.playwrightCode).toContain("getByRole('button'");
+      const second = SelfHealer.getOrHeal({ brokenSelector: '#another-broken-selector', cacheKey: 'checkout:pay' });
+      expect(second.isFromCache).toBe(true);
+      expect(second.strategy).toBe('cached');
+      expect(second.playwrightCode).toBe(first.playwrightCode);
+      expect(second.confidenceScore).toBe(first.confidenceScore);
+    } finally {
+      SelfHealer.cachePath = original;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('should escape quotes in generated locators', () => {
+    const [top] = SelfHealer.heal({ brokenSelector: '#x', dataTestId: "a'b" });
+    expect(top.playwrightCode).toBe("page.getByTestId('a\\'b')");
+    const [role] = SelfHealer.heal({ brokenSelector: '#y', tagName: 'a', innerText: 'Ir a /inicio' });
+    expect(role.playwrightCode).toContain('\\/inicio');
+  });
+
+  it('should refuse to heal with no usable context', () => {
+    expect(() => SelfHealer.getOrHeal({ brokenSelector: '#nothing', cacheKey: 'k' })).toThrow();
   });
 
   it('should perform heuristic accessibility tree healing on cache miss', () => {
@@ -210,5 +234,51 @@ describe('QaMcpServer protocol compliance', () => {
   it('should report unknown tools as isError instead of crashing', () => {
     const res = QaMcpServer.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'nope' } });
     expect(res.result.isError).toBe(true);
+  });
+});
+
+describe('Step mapper (clauses -> Playwright code)', () => {
+  it('maps enter and click When clauses', () => {
+    expect(mapWhen('user enters "SUMMER15" into the coupon input field')).toBe("await pageObject.enterField('coupon', 'SUMMER15');");
+    expect(mapWhen('clicks on the "Aplicar Cupón" button')).toContain("getByRole('button'");
+    expect(mapWhen('user applies coupon "SUMMER15"')).toBeNull();
+  });
+
+  it('maps quoted messages, button state and alerts in Then clauses', () => {
+    expect(mapThen('an error message "Invalid code" is displayed')).toBe("await expect(page.getByText('Invalid code')).toBeVisible();");
+    expect(mapThen('the checkout button remains enabled')).toContain('toBeEnabled()');
+    expect(mapThen('an alert message is displayed')).toContain('errorAlert');
+    expect(mapThen('the order total remains unchanged')).toBeNull();
+  });
+
+  it('escapes quotes so generated code stays valid', () => {
+    expect(mapThen(`message "It's wrong" is shown`)).toContain("It\\'s wrong");
+  });
+});
+
+describe('PlaywrightGenerator assertion honesty', () => {
+  const story = (then: string[], when: string[] = ['user clicks the "Pay" button']) => ({
+    id: 'US-1', title: 'Pay', role: 'buyer', action: 'pay', businessValue: 'revenue', targetUrl: '/pay',
+    criteria: [{ id: 'AC-1', scenario: 'pays', type: 'positive' as const, given: ['on page'], when, then }]
+  });
+
+  it('derives different assertions from different Then clauses', () => {
+    const a = PlaywrightGenerator.generateSpec(story(['message "Paid" is displayed']));
+    const b = PlaywrightGenerator.generateSpec(story(['message "Declined" is displayed']));
+    expect(a).toContain("getByText('Paid')");
+    expect(b).toContain("getByText('Declined')");
+    expect(a).not.toContain("getByText('Declined')");
+  });
+
+  it('never fabricates an assertion for unmapped Then clauses', () => {
+    const spec = PlaywrightGenerator.generateSpec(story(['the total is correct']));
+    expect(spec).toContain('UNMAPPED Then: the total is correct');
+    expect(spec).toContain('test.fixme(true');
+    expect(spec).not.toContain('successNotification');
+  });
+
+  it('reports mapping coverage', () => {
+    const cov = PlaywrightGenerator.coverage(story(['message "Paid" is displayed', 'the total is correct']));
+    expect(cov).toEqual({ whenMapped: 1, whenTotal: 1, thenMapped: 1, thenTotal: 2 });
   });
 });

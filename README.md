@@ -63,11 +63,11 @@ flowchart TD
 ## 🌟 Core Modules
 
 ### 1. Specification-to-Playwright Generator
-Converts human-written User Stories or Gherkin acceptance criteria into production-grade TypeScript test suites:
-- Generates dedicated **Page Object Model (POM)** classes.
-- Categorizes tests into `@positive`, `@negative`, and `@boundary` tags.
-- Uses Playwright's recommended semantic locators (`getByRole`, `getByLabel`, `getByTestId`).
-- Guarantees strict assertions (`await expect(...).toBeVisible()`).
+Converts Markdown user stories with Gherkin-style scenarios into Playwright TypeScript specs:
+- Generates a **Page Object Model (POM)** class per story.
+- Tags tests as `@positive`, `@negative` or `@boundary`.
+- Maps `When`/`Then` clauses to real code with deterministic patterns (no LLM): `enters "X" into the <label> field`, `clicks the "Y" button`, `"exact message" is displayed`, `<name> button remains enabled`, `redirected to "/path"`.
+- **Clauses that match no pattern are never faked**: they are emitted as `UNMAPPED` comments plus a Playwright annotation, and a scenario with no derivable assertion is marked `test.fixme` so it cannot pass vacuously. The CLI prints how many clauses were mapped.
 
 ### 2. Synthetic Data Synthesizer
 Eliminates test failure caused by stale or depleted test accounts:
@@ -84,6 +84,7 @@ Recovers flaky or broken tests caused by DOM and CSS class changes:
   3. **Label Match:** `page.getByLabel(...)` (89% confidence)
   4. **Exact Text:** `page.getByText(..., { exact: true })` (80% confidence)
   5. **Semantic Tag:** `page.locator('tag:has-text(...)')` (65% confidence)
+- Resolved locators can be stored in a local **action cache** (`src/agentic/cache/locator-cache.json`, git-ignored; override the path with `AGENTIC_QA_CACHE`). A cache hit reuses the stored locator and its original score. It is **not** re-validated against the live page.
 
 ### 4. Model Context Protocol (MCP) Server
 Allows any AI agent (Claude Code, Cursor, Antigravity) to call QA tools natively via standard JSON-RPC:
