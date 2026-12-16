@@ -8,8 +8,6 @@
 
 // CONSTITUTION RULE 1.1: Import test and expect from fixtures/test-options only
 import { test, expect } from '../../src/fixtures/test-options.js';
-import { CustomerFactory } from '../../src/test-data/factories/customer.factory.js';
-import { INVALID_LOGIN_ATTEMPTS } from '../../src/test-data/static/invalid-credentials.js';
 
 // =========================================================================
 // PAGE OBJECT MODEL (POM) - Locators & Actions only. Zero assertions.
@@ -35,10 +33,6 @@ class CheckoutCartWithPromotionalCouponPage {
     return this.page.getByRole('alert');
   }
 
-  get successNotification() {
-    return this.page.getByRole('status').or(this.page.getByText(/éxito|completado|success|confirmado|descuento aplicado/i));
-  }
-
   async enterField(labelOrTestId: string, value: string) {
     const field = this.page.getByLabel(new RegExp(labelOrTestId, 'i'))
       .or(this.page.getByPlaceholder(new RegExp(labelOrTestId, 'i')))
@@ -60,63 +54,63 @@ test.describe('US-4021 - Checkout Cart with Promotional Coupon', () => {
   });
 
   test('AC-1: Apply valid 15% discount coupon successfully', { tag: ['@positive', '@e2e'] }, async ({ page }) => {
-    await test.step('Given valid session and customer context', async () => {
-    // Given: user has items in the cart with subtotal greater than 50.00 EUR
-    // Given: user is on the checkout page
+    await test.step('Given: user has items in the cart with subtotal greater than 50.00 EUR', async () => {
+      // Given: user has items in the cart with subtotal greater than 50.00 EUR
+      // Given: user is on the checkout page
     });
 
-    await test.step('When user executes happy-path action', async () => {
-      // CONSTITUTION RULE 2.1: Dynamic data factory
-      const customer = CustomerFactory.create();
-      await pageObject.enterField('email', customer.email);
-      await pageObject.submitButton.click();
+    await test.step('When: user enters "SUMMER15" into the coupon input field', async () => {
+      // When: user enters "SUMMER15" into the coupon input field
+      await pageObject.enterField('coupon', 'SUMMER15');
+      // When: clicks on the "Aplicar Cupón" button
+      await page.getByRole('button', { name: new RegExp('Aplicar Cupón', 'i') }).click();
     });
 
-    await test.step('Then user achieves expected business value', async () => {
-    // Then: a 15% discount is subtracted from the subtotal
-    // Then: the updated final total is displayed with a green confirmation badge
-      // CONSTITUTION RULE 1.3: Web-first assertion
-      await expect(pageObject.successNotification).toBeVisible({ timeout: 5000 });
+    await test.step('Then: a 15% discount is subtracted from the subtotal', async () => {
+      // UNMAPPED Then: a 15% discount is subtracted from the subtotal
+      test.info().annotations.push({ type: 'unmapped-then', description: 'a 15% discount is subtracted from the subtotal' });
+      // UNMAPPED Then: the updated final total is displayed with a green confirmation badge
+      test.info().annotations.push({ type: 'unmapped-then', description: 'the updated final total is displayed with a green confirmation badge' });
+      test.fixme(true, 'No assertion could be derived from the Then clauses; write it by hand.');
     });
   });
 
   test('AC-2: Error displayed when entering expired or non-existent coupon', { tag: ['@negative', '@e2e'] }, async ({ page }) => {
-    await test.step('Given user prepares invalid scenario', async () => {
-    // Given: user is on the checkout summary screen
+    await test.step('Given: user is on the checkout summary screen', async () => {
+      // Given: user is on the checkout summary screen
     });
 
-    await test.step('When user triggers validation failure', async () => {
-      const invalidData = INVALID_LOGIN_ATTEMPTS[1]; // Curated static invalid data
-      await pageObject.enterField('email', invalidData.email);
-      await pageObject.submitButton.click();
+    await test.step('When: user enters "EXPIRED99" into the coupon input field', async () => {
+      // When: user enters "EXPIRED99" into the coupon input field
+      await pageObject.enterField('coupon', 'EXPIRED99');
+      // When: clicks on the "Aplicar Cupón" button
+      await page.getByRole('button', { name: new RegExp('Aplicar Cupón', 'i') }).click();
     });
 
-    await test.step('Then system displays alert without application crash', async () => {
-    // Then: an alert error message "El código promocional no es válido o ha expirado" is displayed
-    // Then: the order total remains unchanged
-    // Then: the checkout button remains enabled
-      // CONSTITUTION RULE 1.3: Web-first auto-retrying assertions
-      await expect(pageObject.errorAlert).toBeVisible();
-      await expect(pageObject.submitButton).toBeEnabled();
+    await test.step('Then: an alert error message "El código promocional no es válido o ha expirado" is displayed', async () => {
+      // Then: an alert error message "El código promocional no es válido o ha expirado" is displayed
+      await expect(page.getByText('El código promocional no es válido o ha expirado')).toBeVisible();
+      // UNMAPPED Then: the order total remains unchanged
+      test.info().annotations.push({ type: 'unmapped-then', description: 'the order total remains unchanged' });
+      // Then: the checkout button remains enabled
+      await expect(page.getByRole('button', { name: new RegExp('checkout', 'i') })).toBeEnabled();
     });
   });
 
   test('AC-3: Boundary - Cart subtotal equals minimum required threshold', { tag: ['@boundary', '@e2e'] }, async ({ page }) => {
-    await test.step('Given valid session and customer context', async () => {
-    // Given: user cart subtotal is exactly 50.00 EUR
+    await test.step('Given: user cart subtotal is exactly 50.00 EUR', async () => {
+      // Given: user cart subtotal is exactly 50.00 EUR
     });
 
-    await test.step('When user executes happy-path action', async () => {
-      // CONSTITUTION RULE 2.1: Dynamic data factory
-      const customer = CustomerFactory.create();
-      await pageObject.enterField('email', customer.email);
-      await pageObject.submitButton.click();
+    await test.step('When: user applies coupon "SUMMER15"', async () => {
+      // UNMAPPED When: user applies coupon "SUMMER15"
+      test.info().annotations.push({ type: 'unmapped-when', description: 'user applies coupon "SUMMER15"' });
     });
 
-    await test.step('Then user achieves expected business value', async () => {
-    // Then: the discount is accepted and applied correctly
-      // CONSTITUTION RULE 1.3: Web-first assertion
-      await expect(pageObject.successNotification).toBeVisible({ timeout: 5000 });
+    await test.step('Then: the discount is accepted and applied correctly', async () => {
+      // UNMAPPED Then: the discount is accepted and applied correctly
+      test.info().annotations.push({ type: 'unmapped-then', description: 'the discount is accepted and applied correctly' });
+      test.fixme(true, 'No assertion could be derived from the Then clauses; write it by hand.');
     });
   });
 

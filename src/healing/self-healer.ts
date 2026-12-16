@@ -7,6 +7,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
+import { lit } from '../generator/step-mapper.js';
 
 export interface BrokenSelectorContext {
   brokenSelector: string;
@@ -29,7 +31,12 @@ export interface HealedLocatorRecommendation {
 }
 
 export class SelfHealer {
-  private static cachePath = path.resolve(process.cwd(), 'src/agentic/cache/locator-cache.json');
+  /**
+   * Location of the action cache. Defaults to a file next to this module (independent of the
+   * current working directory); override with AGENTIC_QA_CACHE or by assigning this property.
+   */
+  public static cachePath: string = process.env.AGENTIC_QA_CACHE
+    ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../agentic/cache/locator-cache.json');
 
   /**
    * Evaluates a selector with intelligent cache-first lookup.
@@ -43,8 +50,8 @@ export class SelfHealer {
           originalSelector: context.brokenSelector,
           strategy: 'cached',
           playwrightCode: cached.playwrightCode,
-          confidenceScore: 100,
-          reasoning: `Retrieved from Action Cache (verified ${cached.lastVerified}). Execution cost: $0.00.`,
+          confidenceScore: cached.confidenceScore,
+          reasoning: `Reused cached locator resolved on ${cached.cachedAt ?? cached.lastVerified ?? 'an unknown date'}; it is not re-validated against the live page. No resolution cost.`,
           isFromCache: true
         };
       }
@@ -53,6 +60,9 @@ export class SelfHealer {
     // 2. Cache miss or explicit broken healing triggered
     const recommendations = this.heal(context);
     const topPick = recommendations[0];
+    if (!topPick) {
+      throw new Error('Not enough context to heal this selector: provide tagName, text, ariaLabel or dataTestId.');
+    }
 
     // 3. Persist top recommendation to cache if key provided
     if (context.cacheKey && topPick) {
@@ -60,7 +70,7 @@ export class SelfHealer {
         playwrightCode: topPick.playwrightCode,
         strategy: topPick.strategy,
         confidenceScore: topPick.confidenceScore,
-        lastVerified: new Date().toISOString()
+        cachedAt: new Date().toISOString()
       });
     }
 
@@ -78,7 +88,7 @@ export class SelfHealer {
       recommendations.push({
         originalSelector: context.brokenSelector,
         strategy: 'testid',
-        playwrightCode: `page.getByTestId('${context.dataTestId}')`,
+        playwrightCode: `page.getByTestId(${lit(context.dataTestId)})`,
         confidenceScore: 98,
         reasoning: 'Explicit data-testid attribute guarantees isolation from styling and DOM layout changes.'
       });
@@ -93,7 +103,7 @@ export class SelfHealer {
       recommendations.push({
         originalSelector: context.brokenSelector,
         strategy: 'role',
-        playwrightCode: `page.getByRole('${inferredRole}', { name: /${this.escapeRegex(cleanName)}/i })`,
+        playwrightCode: `page.getByRole(${lit(inferredRole)}, { name: /${this.escapeRegex(cleanName)}/i })`,
         confidenceScore: 94,
         reasoning: 'Matches how assistive technologies and human users perceive the element.'
       });
@@ -117,7 +127,7 @@ export class SelfHealer {
       recommendations.push({
         originalSelector: context.brokenSelector,
         strategy: 'text',
-        playwrightCode: `page.getByText('${cleanText}', { exact: true })`,
+        playwrightCode: `page.getByText(${lit(cleanText)}, { exact: true })`,
         confidenceScore: 80,
         reasoning: 'Direct textual match for static UI indicators and alerts.'
       });
@@ -128,7 +138,7 @@ export class SelfHealer {
       recommendations.push({
         originalSelector: context.brokenSelector,
         strategy: 'css-semantic',
-        playwrightCode: `page.locator('${context.tagName}:has-text("${context.innerText || ''}")')`,
+        playwrightCode: `page.locator(${lit(`${context.tagName}:has-text(${JSON.stringify(context.innerText || '')})`)})`,
         confidenceScore: 65,
         reasoning: 'Scoped tag locator with text constraint fallback.'
       });
@@ -157,7 +167,7 @@ export class SelfHealer {
   }
 
   private static escapeRegex(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
   }
 
   private static readCache(key: string): any | null {

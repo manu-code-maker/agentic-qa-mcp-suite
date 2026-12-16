@@ -4,6 +4,7 @@
  */
 
 import { ParsedUserStory, AcceptanceCriterion } from './story-parser.js';
+import { lit, mapWhen, mapThen } from './step-mapper.js';
 
 export interface GeneratorOptions {
   includePageObjectModel?: boolean;
@@ -40,8 +41,6 @@ export class PlaywrightGenerator {
 
 // CONSTITUTION RULE 1.1: Import test and expect from fixtures/test-options only
 import { test, expect } from '../../src/fixtures/test-options.js';
-import { CustomerFactory } from '../../src/test-data/factories/customer.factory.js';
-import { INVALID_LOGIN_ATTEMPTS } from '../../src/test-data/static/invalid-credentials.js';
 
 // =========================================================================
 // PAGE OBJECT MODEL (POM) - Locators & Actions only. Zero assertions.
@@ -65,10 +64,6 @@ class ${pomClassName} {
 
   get errorAlert() {
     return this.page.getByRole('alert');
-  }
-
-  get successNotification() {
-    return this.page.getByRole('status').or(this.page.getByText(/éxito|completado|success|confirmado|descuento aplicado/i));
   }
 
   async enterField(labelOrTestId: string, value: string) {
@@ -97,55 +92,51 @@ ${testCasesCode}
 `;
   }
 
+  /**
+   * Reports how many When/Then clauses were mapped to real Playwright code.
+   * Unmapped clauses are emitted as annotations and need to be written by hand.
+   */
+  public static coverage(story: ParsedUserStory): { whenMapped: number; whenTotal: number; thenMapped: number; thenTotal: number } {
+    const all = story.criteria;
+    const count = (list: string[], fn: (c: string) => string | null) => list.filter(c => fn(c) !== null).length;
+    return {
+      whenTotal: all.reduce((n, c) => n + c.when.length, 0),
+      whenMapped: all.reduce((n, c) => n + count(c.when, mapWhen), 0),
+      thenTotal: all.reduce((n, c) => n + c.then.length, 0),
+      thenMapped: all.reduce((n, c) => n + count(c.then, mapThen), 0)
+    };
+  }
+
   private static generateTestCase(criterion: AcceptanceCriterion, pomName: string, targetUrl: string): string {
-    const isNegative = criterion.type === 'negative';
-    const isBoundary = criterion.type === 'boundary';
-    const tag = isNegative ? '@negative' : isBoundary ? '@boundary' : '@positive';
+    const tag = criterion.type === 'negative' ? '@negative' : criterion.type === 'boundary' ? '@boundary' : '@positive';
 
-    const givenSteps = criterion.given.map(g => `    // Given: ${g}`).join('\n');
-    const whenSteps = criterion.when.map(w => `    // When: ${w}`).join('\n');
-    const thenSteps = criterion.then.map(t => `    // Then: ${t}`).join('\n');
+    const comment = (kind: string, items: string[]) => items.map(i => `      // ${kind}: ${i}`).join('\n');
 
-    let stepsBlock = '';
+    const clauseLines = (kind: 'when' | 'then', items: string[], mapper: (c: string) => string | null) =>
+      items.map(item => {
+        const code = mapper(item);
+        return code !== null
+          ? `      // ${kind === 'when' ? 'When' : 'Then'}: ${item}\n      ${code}`
+          : `      // UNMAPPED ${kind === 'when' ? 'When' : 'Then'}: ${item}\n      test.info().annotations.push({ type: 'unmapped-${kind}', description: ${lit(item)} });`;
+      }).join('\n');
 
-    if (isNegative) {
-      stepsBlock = `    await test.step('Given user prepares invalid scenario', async () => {
-${givenSteps}
+    const hasThenAssertion = criterion.then.some(t => mapThen(t) !== null);
+    const fixme = hasThenAssertion
+      ? ''
+      : `\n      test.fixme(true, 'No assertion could be derived from the Then clauses; write it by hand.');`;
+
+    return `  test(${lit(`${criterion.id}: ${criterion.scenario}`)}, { tag: ['${tag}', '@e2e'] }, async ({ page }) => {
+    await test.step(${lit(`Given: ${criterion.given[0] ?? 'context'}`)}, async () => {
+${comment('Given', criterion.given)}
     });
 
-    await test.step('When user triggers validation failure', async () => {
-      const invalidData = INVALID_LOGIN_ATTEMPTS[1]; // Curated static invalid data
-      await pageObject.enterField('email', invalidData.email);
-      await pageObject.submitButton.click();
+    await test.step(${lit(`When: ${criterion.when[0] ?? 'action'}`)}, async () => {
+${clauseLines('when', criterion.when, mapWhen)}
     });
 
-    await test.step('Then system displays alert without application crash', async () => {
-${thenSteps}
-      // CONSTITUTION RULE 1.3: Web-first auto-retrying assertions
-      await expect(pageObject.errorAlert).toBeVisible();
-      await expect(pageObject.submitButton).toBeEnabled();
-    });`;
-    } else {
-      stepsBlock = `    await test.step('Given valid session and customer context', async () => {
-${givenSteps}
+    await test.step(${lit(`Then: ${criterion.then[0] ?? 'outcome'}`)}, async () => {
+${clauseLines('then', criterion.then, mapThen)}${fixme}
     });
-
-    await test.step('When user executes happy-path action', async () => {
-      // CONSTITUTION RULE 2.1: Dynamic data factory
-      const customer = CustomerFactory.create();
-      await pageObject.enterField('email', customer.email);
-      await pageObject.submitButton.click();
-    });
-
-    await test.step('Then user achieves expected business value', async () => {
-${thenSteps}
-      // CONSTITUTION RULE 1.3: Web-first assertion
-      await expect(pageObject.successNotification).toBeVisible({ timeout: 5000 });
-    });`;
-    }
-
-    return `  test('${criterion.id}: ${this.escapeQuotes(criterion.scenario)}', { tag: ['${tag}', '@e2e'] }, async ({ page }) => {
-${stepsBlock}
   });`;
   }
 
