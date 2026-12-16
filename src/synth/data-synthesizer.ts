@@ -75,7 +75,7 @@ export class DataSynthesizer {
       lastName,
       email,
       phoneNumber: `+34 6${Math.floor(10000000 + Math.random() * 89999999)}`,
-      taxId: `${Math.floor(10000000 + Math.random() * 89999999)}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`,
+      taxId: this.generateNif(),
       address: {
         street: `${this.pickRandom(this.spanishStreets)}, ${Math.floor(1 + Math.random() * 120)}`,
         city: 'Madrid',
@@ -139,6 +139,19 @@ export class DataSynthesizer {
       finalTotal,
       timestamp: new Date().toISOString()
     };
+  }
+
+  /**
+   * Spanish NIF: 8 digits plus the control letter defined by the official mod-23 algorithm,
+   * so backends that validate the NIF accept the synthetic customer.
+   */
+  public static generateNif(): string {
+    const number = Math.floor(10000000 + Math.random() * 90000000);
+    return `${number}${this.nifLetter(number)}`;
+  }
+
+  public static nifLetter(number: number): string {
+    return 'TRWAGMYFPDXBNJZSQVHLCKE'[number % 23];
   }
 
   private static pickRandom<T>(array: T[]): T {

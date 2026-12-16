@@ -38,6 +38,19 @@ export class StoryParser {
     let targetUrl = '/';
     const criteria: AcceptanceCriterion[] = [];
 
+    // Persona definition. The "As a ..., I want to ..., so that ..." sentence is usually
+    // wrapped over several lines, so match it per paragraph with line breaks collapsed.
+    for (const paragraph of markdownContent.split(/\r?\n\s*\r?\n/)) {
+      const flat = paragraph.replace(/\s+/g, ' ').trim();
+      const personaMatch = flat.match(/As an?\s+(.+?),\s*I want to\s+(.+),\s*so that\s+(.+)/i);
+      if (personaMatch) {
+        role = personaMatch[1].trim();
+        action = personaMatch[2].trim();
+        businessValue = personaMatch[3].trim().replace(/\.$/, '');
+        break;
+      }
+    }
+
     let currentCriterion: Partial<AcceptanceCriterion> | null = null;
     let currentStep: 'given' | 'when' | 'then' | null = null;
 
@@ -59,14 +72,6 @@ export class StoryParser {
       // Target URL
       if (/^\*?\*?url:\*?\*?/i.test(line)) {
         targetUrl = line.replace(/^\*?\*?url:\*?\*?\s*/i, '').replace(/[*_]/g, '').trim() || '/';
-      }
-
-      // Persona definition
-      const personaMatch = line.match(/As an?\s+(.+),\s*I want to\s+(.+),\s*so that\s+(.+)/i);
-      if (personaMatch) {
-        role = personaMatch[1].trim();
-        action = personaMatch[2].trim();
-        businessValue = personaMatch[3].trim();
       }
 
       // Scenario header

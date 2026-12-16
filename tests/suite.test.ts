@@ -18,6 +18,31 @@ import { AuthTokenResponseSchema, LoginRequestSchema } from '../src/api/schemas/
 import { CouponValidationResponseSchema } from '../src/api/schemas/checkout.schema.js';
 
 describe('StoryParser', () => {
+  it('should parse a persona sentence wrapped over several lines', () => {
+    const markdown = [
+      '# US-4021: Checkout Cart with Promotional Coupon',
+      '',
+      'As a registered online shopper,',
+      'I want to apply a valid promotional discount code during checkout,',
+      'so that I can reduce the total purchase price before final payment authorization.',
+      '',
+      '### Scenario 1: Apply coupon',
+      '- **Given** user is on the checkout page'
+    ].join('\n');
+
+    const parsed = StoryParser.parse(markdown);
+    expect(parsed.role).toBe('registered online shopper');
+    expect(parsed.action).toBe('apply a valid promotional discount code during checkout');
+    expect(parsed.businessValue).toBe('I can reduce the total purchase price before final payment authorization');
+  });
+
+  it('should still parse a single-line persona sentence', () => {
+    const parsed = StoryParser.parse('As a customer, I want to pay, so that I get my order.');
+    expect(parsed.role).toBe('customer');
+    expect(parsed.action).toBe('pay');
+    expect(parsed.businessValue).toBe('I get my order');
+  });
+
   it('should parse user story markdown and extract criteria with types', () => {
     const markdown = `
 # US-500: Express Shipping Calculation
@@ -137,6 +162,15 @@ describe('Test Data Strategy (Dual Strategy)', () => {
     expect(customer.id).toMatch(/^CUST-[0-9]+/);
     expect(customer.email).toContain('@example-qa.com');
     expect(customer.address.city).toBe('Madrid');
+  });
+
+  it('should generate NIFs with a valid mod-23 control letter', () => {
+    expect(DataSynthesizer.nifLetter(12345678)).toBe('Z'); // known valid NIF: 12345678Z
+    for (let i = 0; i < 200; i++) {
+      const nif = DataSynthesizer.generateCustomer().taxId;
+      expect(nif).toMatch(/^[0-9]{8}[A-Z]$/);
+      expect(nif[8]).toBe('TRWAGMYFPDXBNJZSQVHLCKE'[parseInt(nif.slice(0, 8), 10) % 23]);
+    }
   });
 
   it('should generate calculated checkout baskets via factory', () => {

@@ -72,7 +72,7 @@ Converts Markdown user stories with Gherkin-style scenarios into Playwright Type
 ### 2. Synthetic Data Synthesizer
 Eliminates test failure caused by stale or depleted test accounts:
 - Generates realistic customer profiles, addresses, tax IDs, and payment methods.
-- Full localization support (e.g. `es_ES` addresses, Spanish phone formats, NIF/NIE).
+- Spanish (`es_ES`) data: Madrid addresses, Spanish phone formats and NIFs with a valid mod-23 control letter (other locales are not implemented yet).
 - Generates dynamic e-commerce checkout baskets with subtotal, promotional discount calculation, and line item tracking.
 
 ### 3. Self-Healing Locator Engine
@@ -133,7 +133,7 @@ bun run src/cli.ts heal \
 
 Output:
 ```text
-Found 3 resilient locator alternative(s):
+Found 4 resilient locator alternative(s):
 
 Option 1: Confidence: 98% [Strategy: testid]
   👉 Code: page.getByTestId('checkout-confirm')
@@ -142,6 +142,14 @@ Option 1: Confidence: 98% [Strategy: testid]
 Option 2: Confidence: 94% [Strategy: role]
   👉 Code: page.getByRole('button', { name: /Finalizar Compra/i })
   💡 Reason: Matches how assistive technologies and human users perceive the element.
+
+Option 3: Confidence: 80% [Strategy: text]
+  👉 Code: page.getByText('Finalizar Compra', { exact: true })
+  💡 Reason: Direct textual match for static UI indicators and alerts.
+
+Option 4: Confidence: 65% [Strategy: css-semantic]
+  👉 Code: page.locator('button:has-text("Finalizar Compra")')
+  💡 Reason: Scoped tag locator with text constraint fallback.
 ```
 
 ---

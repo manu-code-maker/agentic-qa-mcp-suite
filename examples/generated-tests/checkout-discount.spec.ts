@@ -2,8 +2,8 @@
  * Automated Enterprise Test Suite for US-4021: Checkout Cart with Promotional Coupon
  * Autonomously generated according to AGENTS.md Architecture Constitution.
  * 
- * Target Persona: user
- * Business Value: achieve goal
+ * Target Persona: registered online shopper
+ * Business Value: I can reduce the total purchase price before final payment authorization
  */
 
 // CONSTITUTION RULE 1.1: Import test and expect from fixtures/test-options only
