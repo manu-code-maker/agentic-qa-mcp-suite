@@ -156,7 +156,9 @@ Option 4: Confidence: 65% [Strategy: css-semantic]
 
 ## 🔌 Connecting to Claude Code or Cursor via MCP
 
-Add this MCP server to your `claude_desktop_config.json` or Cursor MCP settings:
+**Claude Code** picks it up from the project-scoped [`.mcp.json`](.mcp.json) when you open the repository (it asks you to approve the server the first time).
+
+For other clients (Claude Desktop, Cursor), add it to their MCP settings with an absolute path:
 
 ```json
 {
@@ -176,13 +178,36 @@ Now, inside Claude Code or Cursor, you can ask:
 
 ---
 
-## 🧪 Running Automated Tests
+## 🧭 Agent Configuration (rules → tools → skills → guardrails)
+
+The repository ships the configuration a coding agent needs to work in it safely, and it is reviewed like code:
+
+| Layer | File | What it does |
+|-------|------|--------------|
+| Rules | [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md) | The constitution (MUST / SHOULD / WON'T) and the commands that verify a change. |
+| Tools | [`.mcp.json`](.mcp.json) | The `agentic-qa` MCP server: deterministic generation, synthetic data and locator recommendations. |
+| Skill | [`.claude/skills/e2e-from-story`](.claude/skills/e2e-from-story/SKILL.md) | The procedure from a user story to a reviewed spec: complete only what the generator flagged `UNMAPPED`. |
+| Subagent | [`.claude/agents/test-reviewer.md`](.claude/agents/test-reviewer.md) | Read-only reviewer (`Read, Grep, Glob`): it reports findings and cannot "fix" a test into passing. |
+| Guardrails | [`.claude/settings.json`](.claude/settings.json) | Permissions (`allow` the checks, `ask` before push or rule changes, `deny` `.env`) and a `PostToolUse` hook that runs the guard after every edit. |
+| Enforcement | [`src/guard/agents-guard.ts`](src/guard/agents-guard.ts) | The machine-verifiable rules of AGENTS.md as code, run in CI and by the hook. |
+
 ```bash
-# Execute unit test suite
-bun test tests/
+bun run src/cli.ts guard
+# ✅ [AGENTS.md guard] 1 spec file(s) checked, no violations.
 ```
 
-Expected result: all tests in `tests/suite.test.ts` pass (StoryParser, PlaywrightGenerator, DataSynthesizer, SelfHealer, Zod contracts and MCP protocol compliance). CI runs them on every push.
+The guard checks `waitForTimeout`, XPath and CSS class selectors, direct `@playwright/test` imports, Page Objects built outside fixtures, `expect` inside Page Objects and literal credentials. Rules that need judgement (is this assertion meaningful?) are left to review.
+
+---
+
+## 🧪 Running Automated Tests
+```bash
+bunx tsc --noEmit              # typecheck
+bun test tests/suite.test.ts   # unit tests
+bun run src/cli.ts guard       # AGENTS.md rules on every *.spec.ts
+```
+
+Expected result: all tests in `tests/suite.test.ts` pass (StoryParser, PlaywrightGenerator, DataSynthesizer, SelfHealer, Zod contracts, MCP protocol compliance and the guard, including a test that the generator's own output passes it). CI runs the three commands on every push and pull request.
 
 ---
 

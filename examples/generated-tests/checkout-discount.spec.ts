@@ -44,16 +44,18 @@ class CheckoutCartWithPromotionalCouponPage {
 // =========================================================================
 // TEST SPECIFICATION SUITE
 // =========================================================================
-test.describe('US-4021 - Checkout Cart with Promotional Coupon', () => {
-  let pageObject: CheckoutCartWithPromotionalCouponPage;
-
-  test.beforeEach(async ({ page, resetStorageState }) => {
+// CONSTITUTION RULE 1.1: the Page Object is injected as a fixture, never instantiated in a test or hook
+const storyTest = test.extend<{ pageObject: CheckoutCartWithPromotionalCouponPage }>({
+  pageObject: async ({ page, resetStorageState }, use) => {
     await resetStorageState();
-    pageObject = new CheckoutCartWithPromotionalCouponPage(page);
+    const pageObject = new CheckoutCartWithPromotionalCouponPage(page);
     await pageObject.navigate();
-  });
+    await use(pageObject);
+  },
+});
 
-  test('AC-1: Apply valid 15% discount coupon successfully', { tag: ['@positive', '@e2e'] }, async ({ page }) => {
+storyTest.describe('US-4021 - Checkout Cart with Promotional Coupon', () => {
+  storyTest('AC-1: Apply valid 15% discount coupon successfully', { tag: ['@positive', '@e2e'] }, async ({ page, pageObject }) => {
     await test.step('Given: user has items in the cart with subtotal greater than 50.00 EUR', async () => {
       // Given: user has items in the cart with subtotal greater than 50.00 EUR
       // Given: user is on the checkout page
@@ -75,7 +77,7 @@ test.describe('US-4021 - Checkout Cart with Promotional Coupon', () => {
     });
   });
 
-  test('AC-2: Error displayed when entering expired or non-existent coupon', { tag: ['@negative', '@e2e'] }, async ({ page }) => {
+  storyTest('AC-2: Error displayed when entering expired or non-existent coupon', { tag: ['@negative', '@e2e'] }, async ({ page, pageObject }) => {
     await test.step('Given: user is on the checkout summary screen', async () => {
       // Given: user is on the checkout summary screen
     });
@@ -97,7 +99,7 @@ test.describe('US-4021 - Checkout Cart with Promotional Coupon', () => {
     });
   });
 
-  test('AC-3: Boundary - Cart subtotal equals minimum required threshold', { tag: ['@boundary', '@e2e'] }, async ({ page }) => {
+  storyTest('AC-3: Boundary - Cart subtotal equals minimum required threshold', { tag: ['@boundary', '@e2e'] }, async ({ page, pageObject }) => {
     await test.step('Given: user cart subtotal is exactly 50.00 EUR', async () => {
       // Given: user cart subtotal is exactly 50.00 EUR
     });

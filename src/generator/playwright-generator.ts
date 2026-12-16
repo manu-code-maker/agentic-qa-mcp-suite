@@ -77,15 +77,17 @@ class ${pomClassName} {
 // =========================================================================
 // TEST SPECIFICATION SUITE
 // =========================================================================
-test.describe('${story.id} - ${story.title}', () => {
-  let pageObject: ${pomClassName};
-
-  test.beforeEach(async ({ page, resetStorageState }) => {
+// CONSTITUTION RULE 1.1: the Page Object is injected as a fixture, never instantiated in a test or hook
+const storyTest = test.extend<{ pageObject: ${pomClassName} }>({
+  pageObject: async ({ page, resetStorageState }, use) => {
     await resetStorageState();
-    pageObject = new ${pomClassName}(page);
+    const pageObject = new ${pomClassName}(page);
     await pageObject.navigate();
-  });
+    await use(pageObject);
+  },
+});
 
+storyTest.describe('${story.id} - ${story.title}', () => {
 ${testCasesCode}
 
 });
@@ -125,7 +127,7 @@ ${testCasesCode}
       ? ''
       : `\n      test.fixme(true, 'No assertion could be derived from the Then clauses; write it by hand.');`;
 
-    return `  test(${lit(`${criterion.id}: ${criterion.scenario}`)}, { tag: ['${tag}', '@e2e'] }, async ({ page }) => {
+    return `  storyTest(${lit(`${criterion.id}: ${criterion.scenario}`)}, { tag: ['${tag}', '@e2e'] }, async ({ page, pageObject }) => {
     await test.step(${lit(`Given: ${criterion.given[0] ?? 'context'}`)}, async () => {
 ${comment('Given', criterion.given)}
     });
