@@ -11,6 +11,7 @@ import { PlaywrightGenerator } from './generator/playwright-generator.js';
 import { DataSynthesizer } from './synth/data-synthesizer.js';
 import { SelfHealer } from './healing/self-healer.js';
 import { QaMcpServer } from './mcp/qa-mcp-server.js';
+import { runGuard } from './guard/agents-guard.js';
 
 const program = new Command();
 
@@ -128,6 +129,28 @@ program
   .description('Start Model Context Protocol (MCP) server for AI assistants')
   .action(() => {
     QaMcpServer.start();
+  });
+
+// =========================================================================
+// COMMAND: guard
+// =========================================================================
+program
+  .command('guard')
+  .description('Check *.spec.ts files against the machine-verifiable rules of AGENTS.md')
+  .option('-r, --root <path>', 'Directory to scan', '.')
+  .option('--exit-code <code>', 'Exit code on violations (2 = blocking feedback for a Claude Code hook)', '1')
+  .action((options) => {
+    const { files, violations } = runGuard(path.resolve(process.cwd(), options.root));
+    if (violations.length === 0) {
+      console.log(`✅ [AGENTS.md guard] ${files} spec file(s) checked, no violations.`);
+      return;
+    }
+    // stderr: a Claude Code hook feeds it back to the agent so it can fix the code
+    for (const v of violations) {
+      console.error(`${v.file}:${v.line}  ${v.rule}\n    ${v.text}`);
+    }
+    console.error(`\n❌ [AGENTS.md guard] ${violations.length} violation(s) in ${files} spec file(s). See AGENTS.md.`);
+    process.exit(parseInt(options.exitCode, 10) || 1);
   });
 
 program.parse(process.argv);

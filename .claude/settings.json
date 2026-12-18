@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bunx tsc --noEmit)",
+      "Bash(bun test:*)",
+      "Bash(bun run src/cli.ts:*)",
+      "Bash(bunx playwright test:*)",
+      "mcp__agentic-qa__generate_playwright_suite",
+      "mcp__agentic-qa__synthesize_test_data",
+      "mcp__agentic-qa__heal_broken_selector"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Edit(AGENTS.md)",
+      "Edit(.github/**)",
+      "Edit(.claude/**)",
+      "Edit(src/guard/**)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./playwright/.auth/**)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run src/cli.ts guard --exit-code 2"
+          }
+        ]
+      }
+    ]
+  }
+}

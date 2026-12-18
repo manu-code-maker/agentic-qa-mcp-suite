@@ -16,6 +16,7 @@ import { SelfHealer } from '../src/healing/self-healer.js';
 import { QaMcpServer } from '../src/mcp/qa-mcp-server.js';
 import { AuthTokenResponseSchema, LoginRequestSchema } from '../src/api/schemas/auth.schema.js';
 import { CouponValidationResponseSchema } from '../src/api/schemas/checkout.schema.js';
+import { checkSpecSource, runGuard } from '../src/guard/agents-guard.js';
 
 describe('StoryParser', () => {
   it('should parse a persona sentence wrapped over several lines', () => {
@@ -314,5 +315,55 @@ describe('PlaywrightGenerator assertion honesty', () => {
   it('reports mapping coverage', () => {
     const cov = PlaywrightGenerator.coverage(story(['message "Paid" is displayed', 'the total is correct']));
     expect(cov).toEqual({ whenMapped: 1, whenTotal: 1, thenMapped: 1, thenTotal: 2 });
+  });
+});
+
+describe('AGENTS.md guard', () => {
+  const rulesHit = (source: string) => checkSpecSource(source).map(v => v.rule);
+
+  it('flags each machine-verifiable WON\'T / MUST rule', () => {
+    const bad = [
+      "import { test, expect } from '@playwright/test';",
+      "test('x', async ({ page }) => {",
+      "  const login = new LoginPage(page);",
+      "  await page.waitForTimeout(2000);",
+      "  await page.locator('//div[2]/form/input[1]').click();",
+      "  await page.locator('.btn-primary-v2').click();",
+      "  await page.locator('div.checkout > button').click();",
+      "  const password = 'Sup3rSecret';",
+      "});",
+      "class CartPage {",
+      "  async check() { await expect(this.total).toBeVisible(); }",
+      "}"
+    ].join('\n');
+    const violations = checkSpecSource(bad, 'bad.spec.ts');
+    expect(violations.map(v => v.line)).toEqual([1, 3, 4, 5, 6, 7, 8, 11]);
+    expect(violations.every(v => v.file === 'bad.spec.ts')).toBe(true);
+  });
+
+  it('allows Page Objects built inside a test.extend fixture, and ignores comments', () => {
+    const ok = [
+      "import { test, expect } from '../../src/fixtures/test-options.js';",
+      "const storyTest = test.extend<{ cart: CartPage }>({",
+      "  cart: async ({ page }, use) => { await use(new CartPage(page)); },",
+      "});",
+      "// never use page.waitForTimeout(1000) or page.locator('//xpath')",
+      "storyTest('y', async ({ cart }) => { await expect(cart.total).toBeVisible(); });"
+    ].join('\n');
+    expect(rulesHit(ok)).toEqual([]);
+  });
+
+  it('accepts the specs the generator produces (the generator obeys its own constitution)', () => {
+    for (const story of ['US-4021-checkout-discount.md', 'US-1082-user-registration.md']) {
+      const markdown = fs.readFileSync(path.join(import.meta.dir, '..', 'examples', 'specs', story), 'utf-8');
+      const spec = PlaywrightGenerator.generateSpec(StoryParser.parse(markdown));
+      expect(rulesHit(spec)).toEqual([]);
+    }
+  });
+
+  it('finds no violations in the committed example specs', () => {
+    const result = runGuard(path.join(import.meta.dir, '..'));
+    expect(result.files).toBeGreaterThan(0);
+    expect(result.violations).toEqual([]);
   });
 });

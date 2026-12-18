@@ -16,7 +16,8 @@
     "generate": "bun run src/cli.ts generate --story examples/specs/US-4021-checkout-discount.md --out examples/generated-tests/checkout-discount.spec.ts",
     "synthesize": "bun run src/cli.ts synthesize --type customer --count 5 --locale es_ES",
     "heal": "bun run src/cli.ts heal --selector \"#checkout-btn-legacy\" --tag button --text \"Finalizar Compra\"",
-    "mcp-server": "bun run src/mcp/qa-mcp-server.ts"
+    "mcp-server": "bun run src/mcp/qa-mcp-server.ts",
+    "guard": "bun run src/cli.ts guard"
   },
   "keywords": [
     "qa",

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "agentic-qa": {
+      "command": "bun",
+      "args": ["run", "src/mcp/qa-mcp-server.ts"]
+    }
+  }
+}
